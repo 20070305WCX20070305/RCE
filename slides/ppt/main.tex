@@ -171,10 +171,289 @@
 
 \section{局限性与进一步完善方案}
 
+% 附录推导依据 RCE_THEORY_LECTURE.md；星号分节不另插目录页。
+\renewcommand{\appendixname}{附录}
 \appendix
 
-\begin{frame}{一维RCE基本控制方程的导出}
-    
+\section*{公式推导}
+
+\begin{frame}[t]{一维 RCE 基本控制方程的导出}
+    取高度 $z$ 向上，重力加速度 $g$ 为常数。先考虑无相变、水平匀一的干空气气柱，
+    其垂直速度记为 $w$。
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.44\textwidth}
+            \textbf{质量守恒}：不设空气质量源汇，则连续性方程只保留垂直方向：
+            \[
+                \frac{\partial\rho}{\partial t}
+                +\frac{\partial(\rho w)}{\partial z}=0.
+            \]
+            稳态时 $\partial(\rho w)/\partial z=0$，即 $\rho w$ 不随高度变化。若边界无平均质量通量，则柱内 $\rho w=0$。
+        \end{column}
+        \begin{column}{0.50\textwidth}
+            \textbf{垂直动量守恒}：忽略黏性力，竖直方向只考虑压强梯度力和重力：
+            \[
+                \frac{Dw}{Dt}=-\frac{1}{\rho}\frac{\partial p}{\partial z}-g.
+            \]
+            在长期气候态下忽略垂直加速度，得到\textbf{静力平衡}：
+            $\partial p/\partial z=-\rho g$。
+        \end{column}
+    \end{columns}
+
+    \medskip
+    对于干空气，有 $p=\rho R_dT$，其中 $R_d$ 为干空气比气体常数。这里不显式求解垂直运动，但仍保留对流的能量输送。
+\end{frame}
+
+\begin{frame}[t]{静力平衡与压力层质量}
+    由 $\partial p/\partial z=-\rho g<0$，压强随高度单调下降，因此可以用\textbf{压力作为垂直坐标}。
+    设层底与层顶的压强分别为 $p_b$ 和 $p_t$，压差为 $\Delta p_k$，则该层单位面积的质量为
+    \[
+        \Delta m_k=\int_{z_b}^{z_t}\rho\,\mathrm dz
+        =-\frac{1}{g}\int_{p_b}^{p_t}\mathrm dp
+        =\frac{p_b-p_t}{g}
+        =\boxed{\frac{\Delta p_k}{g}}.
+    \]
+
+    将气柱从\textbf{大气顶向下}编号，第 $k$ 层的上下界面分别用 $k-\tfrac12$ 和 $k+\tfrac12$ 表示。取
+    \[
+        p_k=\sqrt{p_{k-1/2}p_{k+1/2}},\qquad
+        \Delta p_k=p_{k+1/2}-p_{k-1/2},\qquad
+        \sum_{k=1}^N\Delta m_k=\frac{p_s-p_{\mathrm{top}}}{g}.
+    \]
+
+    固定地表压强 $p_s$ 和模式顶压 $p_{\mathrm{top}}$，就固定了柱质量。
+    含水汽时，可以用虚温 $T_v$ 写成 $p=\rho R_dT_v$；层质量的推导只用到静力关系，因此不变。
+\end{frame}
+
+\begin{frame}[t]{从热力学第一定律到层能量方程}
+    以下规定\textbf{净能量通量向上为正}，$F_{\mathrm{tot}}=F_{\mathrm{LW,net}}+F_{\mathrm{SW,net}}+F_{\mathrm{conv}}$，
+    即长波、短波与对流通量之和。由第一定律和静力关系，有
+    \[
+        c_p\frac{DT}{Dt}-\frac{1}{\rho}\frac{Dp}{Dt}
+        =-\frac{1}{\rho}\frac{\partial F_{\mathrm{tot}}}{\partial z}
+        =g\frac{\partial F_{\mathrm{tot}}}{\partial p}.
+    \]
+    忽略平均垂直运动，取 $Dp/Dt\simeq0$，则 $DT/Dt\simeq(\partial T/\partial t)_p$。
+    取 $c_p$ 为常数、$T_k$ 为层平均温度，从层顶积分到层底，有
+    \[
+        c_p\Delta m_k\frac{\mathrm dT_k}{\mathrm dt}
+        =\int_{p_{k-1/2}}^{p_{k+1/2}}\frac{\partial F_{\mathrm{tot}}}{\partial p}\,\mathrm dp
+        =\underbrace{F_{\mathrm{tot},k+1/2}-F_{\mathrm{tot},k-1/2}}_{R_k}.
+    \]
+    $R_k$ 即该层的能量残差。$R_k>0$ 表示\textbf{层底进入的能量多于层顶流出的能量}，该层升温。
+\end{frame}
+
+\begin{frame}[t]{短波输入、地表与大气顶边界}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.43\textwidth}
+            \textbf{短波输入}：太阳常数 $S_0$ 作用于地球截面，吸收的能量平均到整个球面，则
+            \[
+                F_{\mathrm{abs}}=(1-\alpha_p)S_0\frac{\pi R_\oplus^2}{4\pi R_\oplus^2}
+                =\frac{(1-\alpha_p)S_0}{4}.
+            \]
+            其中 $\alpha_p$ 是行星反照率。若大气吸收比例为 $f_{\mathrm{atm}}$，则地表吸收 $(1-f_{\mathrm{atm}})F_{\mathrm{abs}}$。
+            取 $f_{\mathrm{atm}}=0$ 时，整柱短波净通量恒为 $-F_{\mathrm{abs}}$。
+
+            \smallskip
+            \textbf{大气顶（TOA）}：没有向下长波和对流通量，因此平衡时有
+            \[
+                F_{\mathrm{tot,TOA}}=F_{\mathrm{LW,up,TOA}}-F_{\mathrm{abs}}=0.
+            \]
+        \end{column}
+        \begin{column}{0.52\textwidth}
+            \textbf{地表长波}：设地表发射率为 $\varepsilon_s$，则向上长波为自身发射与反射之和：
+            \[
+                F_{\mathrm{LW,up,s}}=\varepsilon_s\sigma T_s^4
+                +(1-\varepsilon_s)F_{\mathrm{LW,down,s}}.
+            \]
+            \textbf{地表稳态}：向上的感热、潜热通量分别记为 $H$ 和 $LE$，则地表收支为
+            \[
+                F_{\mathrm{SW,abs,s}}+F_{\mathrm{LW,down,s}}
+                =F_{\mathrm{LW,up,s}}+H+LE.
+            \]
+            代入地表长波表达式，即可由收支反求 $T_s$：
+            \[
+                \varepsilon_s\sigma T_s^4=F_{\mathrm{SW,abs,s}}
+                +\varepsilon_s F_{\mathrm{LW,down,s}}-H-LE.
+            \]
+            若只考虑地表辐射交换，取 $H=LE=0$。
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{长波辐射：光学厚度与单层通解}
+    取光学厚度 $\tau$ 向下累积，$\kappa$ 为单位空气质量的吸收系数。在第 $b$ 个波带，
+    将各组分的吸收系数按质量分数 $q_{i,k}$ 加权，再用静力关系换元，有
+    \[
+        \mathrm d\tau=-\kappa\rho\,\mathrm dz=\frac{\kappa}{g}\,\mathrm dp,
+        \qquad
+        \Delta\tau_{b,k}\simeq\Delta m_k
+        \sum_i\kappa^{\mathrm{eff}}_{i,b}(T_k,p_k)q_{i,k}.
+    \]
+
+    忽略散射，沿传播方向记有效光学路径为 $\xi$。对于等温层，
+    波带黑体通量 $B_b=w_b\sigma T_k^4$ 为常数，其中 $w_b$ 为波带权重，$\sum_b w_b=1$。则
+    \[
+        \frac{\mathrm dF_b}{\mathrm d\xi}=-(F_b-B_b)
+        \quad\Longrightarrow\quad
+        F_b(\xi)-B_b=\bigl[F_b(0)-B_b\bigr]\mathrm e^{-\xi}.
+    \]
+    取层出口 $\xi=\beta\Delta\tau_{b,k}$，其中 $\beta$ 为两流扩散因子。于是透射率和\textbf{出射通量}为
+    \[
+        t_{b,k}=\mathrm e^{-\beta\Delta\tau_{b,k}},\qquad
+        F_{b,\mathrm{out}}=t_{b,k}F_{b,\mathrm{in}}+(1-t_{b,k})B_b.
+    \]
+\end{frame}
+
+\begin{frame}[t]{长波辐射：上下行通量的递推}
+    记 $F^\uparrow$ 和 $F^\downarrow$ 为两个方向上通量的大小。由单层通解，
+    \textbf{出射通量等于透过的入射通量加本层发射}，每个方向的发射项均为
+    $\Phi_{b,k}=(1-t_{b,k})w_b\sigma T_k^4$。
+
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.43\textwidth}
+            \textbf{下行}：从大气顶的零入射条件出发，逐层向下计算：
+            \[
+                \begin{aligned}
+                    F^\downarrow_{b,1/2}&=0,\\[0.35em]
+                    F^\downarrow_{b,k+1/2}&=t_{b,k}F^\downarrow_{b,k-1/2}+\Phi_{b,k}.
+                \end{aligned}
+            \]
+        \end{column}
+        \begin{column}{0.52\textwidth}
+            \textbf{上行}：由地表的发射与反射给定边界，逐层向上计算：
+            \[
+                \begin{aligned}
+                    F^\uparrow_{b,N+1/2}&=w_b\varepsilon_s\sigma T_s^4+(1-\varepsilon_s)F^\downarrow_{b,N+1/2},\\[0.35em]
+                    F^\uparrow_{b,k-1/2}&=t_{b,k}F^\uparrow_{b,k+1/2}+\Phi_{b,k}.
+                \end{aligned}
+            \]
+        \end{column}
+    \end{columns}
+
+    \medskip
+    在任一界面 $j$ 上，对各波带求和，得到进入层能量方程的长波净通量：
+    \[
+        F_{\mathrm{LW,net},j}=\sum_b\bigl(F^\uparrow_{b,j}-F^\downarrow_{b,j}\bigr).
+    \]
+\end{frame}
+
+\begin{frame}[t]{干绝热过程：位温与温度递减率}
+    对于绝热位移的干空气团，不与外界交换热量。利用 $p=\rho R_dT$，第一定律化为
+    \[
+        c_p\,\mathrm dT-\frac{1}{\rho}\,\mathrm dp=0
+        \quad\Longrightarrow\quad
+        \frac{\mathrm dT}{T}=\frac{R_d}{c_p}\frac{\mathrm dp}{p}.
+    \]
+    积分后，将空气团沿干绝热路径带到参考压强 $p_0$ 所达到的温度定义为\textbf{位温}：
+    \[
+        \theta=T\left(\frac{p_0}{p}\right)^{R_d/c_p}.
+    \]
+    对于干绝热的静力参考廓线，再代入 $\mathrm dp/\mathrm dz=-\rho g$，得到\textbf{干绝热递减率}：
+    \[
+        \Gamma_d=-\frac{\mathrm dT}{\mathrm dz}
+        =-\frac{1}{\rho c_p}\frac{\mathrm dp}{\mathrm dz}
+        =\frac{g}{c_p}.
+    \]
+    若环境位温随高度增加，绝热抬升后的气团比同压强下的环境冷，受到向下的浮力。
+\end{frame}
+
+\begin{frame}[t]{干对流调整：稳定性与显热守恒}
+    由于气层\textbf{自顶向下编号}，稳定或中性要求 $\theta_k\geq\theta_{k+1}$。
+    若相邻层不满足此条件，则将需要调整的连续层块 $\mathcal B$ 拉回到同一位温 $\theta_{\mathcal B}$：
+    \[
+        T_k^{\mathrm{new}}=\theta_{\mathcal B}a_k,\qquad
+        a_k=\left(\frac{p_k}{p_0}\right)^{R_d/c_p}.
+    \]
+    对流只在层块内重新分配能量。取 $c_p$ 为常数，令调整前后的\textbf{质量加权显热}相等。
+    代入 $T_k^{\mathrm{new}}$ 并约去 $c_p$，即可解出共同位温：
+    \[
+        \sum_{k\in\mathcal B}\Delta m_kT_k^{\mathrm{old}}
+        =\theta_{\mathcal B}\sum_{k\in\mathcal B}\Delta m_k a_k
+        \quad\Longrightarrow\quad
+        \boxed{\theta_{\mathcal B}=
+            \frac{\sum_{k\in\mathcal B}\Delta m_kT_k^{\mathrm{old}}}
+                 {\sum_{k\in\mathcal B}\Delta m_k a_k}}.
+    \]
+    调整后层块内部为干绝热中性，层块边缘仍需与相邻层重新比较位温。
+\end{frame}
+
+\begin{frame}[t]{含水汽情形：饱和水汽压与比湿}
+    设水汽和液态水的比容分别为 $v_v$ 和 $v_\ell$，取 $v_\ell\ll v_v\simeq R_vT/e_s$。
+    由 Clausius--Clapeyron 关系，取潜热 $L_v$ 为常数并以 $e_s(T_0)=e_{s,0}$ 积分，得
+    \[
+        \frac{\mathrm d\ln e_s}{\mathrm dT}
+        =\frac{L_v}{T e_s(v_v-v_\ell)}\simeq\frac{L_v}{R_vT^2}
+        \quad\Longrightarrow\quad
+        e_s(T)=e_{s,0}\exp\!\left[\frac{L_v}{R_v}\left(\frac{1}{T_0}-\frac{1}{T}\right)\right].
+    \]
+    给定相对湿度廓线 $\mathrm{RH}(p)$，水汽分压 $e=\mathrm{RH}(p)e_s(T)$，
+    干空气分压为 $p-e$。由两种气体的状态方程，有
+    \[
+        r_v=\frac{\rho_v}{\rho_d}=\frac{R_d}{R_v}\frac{e}{p-e},\qquad
+        q_v=\frac{\rho_v}{\rho_d+\rho_v}=\frac{r_v}{1+r_v}.
+    \]
+    取 $e=e_s$ 即得饱和混合比 $r_s$；在稀薄水汽近似下，$r_s\simeq (R_d/R_v)e_s/p$。
+
+    因此，\textbf{固定相对湿度并不等于固定水汽量}：温度一变，就要重算 $e_s$ 和 $q_v$。
+\end{frame}
+
+\begin{frame}[t]{湿绝热过程：凝结如何改变递减率}
+    对已经饱和的空气团，假设凝结物立即移出（伪绝热），忽略水汽对比热和密度的修正。
+    由第一定律和 $r_s\propto e_s/p$，分别有
+    \[
+        c_p\,\mathrm dT-\frac{R_dT}{p}\,\mathrm dp=-L_v\,\mathrm dr_s,\qquad
+        \mathrm dr_s\simeq r_s\left(\frac{L_v}{R_vT^2}\,\mathrm dT-\frac{\mathrm dp}{p}\right).
+    \]
+    代入并整理，有
+    \[
+        \left(c_p+\frac{L_v^2r_s}{R_vT^2}\right)\mathrm dT
+        =\frac{R_dT+L_vr_s}{p}\,\mathrm dp.
+    \]
+    用静力关系换到高度坐标，即得\textbf{饱和伪绝热递减率}：
+    \[
+        \Gamma_m=-\frac{\mathrm dT}{\mathrm dz}
+        \simeq\frac{g}{c_p}
+        \frac{1+L_vr_s/(R_dT)}{1+L_v^2r_s/(c_pR_vT^2)}.
+    \]
+    凝结释放潜热，抵消部分膨胀冷却；未饱和气团在饱和前仍沿干绝热路径。
+\end{frame}
+
+\begin{frame}[t]{含水汽情形：能量收支与水汽反馈}
+    \textbf{湿能量收支}：沿静力参考柱位移时，$-\rho^{-1}\mathrm dp=g\,\mathrm dz$。
+    再计入水汽潜热，得到近似湿静能 $h_m=c_pT+L_vq_v+gz$。相应的层收支可写为
+    \[
+        \Delta m_k\frac{\mathrm d\langle h_m\rangle_k}{\mathrm dt}
+        \simeq F_{\mathrm{tot},k+1/2}-F_{\mathrm{tot},k-1/2}.
+    \]
+    此时通量应计入水汽、凝结物等输送的能量，例如地表蒸发质量通量 $E$ 对应 $LE=L_vE$。
+    若沿湿绝热线调整，可用参考温度定出层块廓线，再由湿能量收支反求该温度，而非只守恒 $c_pT$。
+
+    \textbf{水汽辐射反馈}：在同一压力层，若相对湿度和波带吸收系数固定，则
+    \[
+        T\uparrow\quad\Longrightarrow\quad e_s\uparrow\quad\Longrightarrow\quad q_v\uparrow
+        \quad\Longrightarrow\quad \Delta\tau_{\mathrm{H_2O}}\uparrow.
+    \]
+    若只更新长波吸收而仍使用干能量方程，这里描述的是\textbf{水汽辐射反馈}，并非完整水循环。
+\end{frame}
+
+\begin{frame}[t]{从通量残差到平衡温度}
+    \textbf{伪时间推进}：若将辐射与对流分步处理，先用长、短波的净通量差 $R_k^{\mathrm{rad}}$ 更新温度。
+    以显式形式为例，有
+    \[
+        T_k^{n+1}=T_k^n+\omega\Delta t_*\frac{R_k^{\mathrm{rad},n}}{c_p\Delta m_k},\qquad 0<\omega\leq1.
+    \]
+    其中 $\Delta t_*$ 是伪时间步，$\omega$ 为松弛系数。实际 MATLAB 求解用 \texttt{ode15s} 分块积分辐射加热，
+    再做对流调整，并用地表能量收支诊断 $T_s$。
+
+    \textbf{平衡判据}：地表、大气顶和各层的\textbf{总}能量收支趋于闭合。
+    对流区的辐射残差可以不为零，由对流通量差补偿。
+
+    \textbf{$\mathrm{CO_2}$ 翻倍}：保持其他参数与边界条件不变（含水汽时沿用同一湿度方案），
+    分别在浓度 $x_0$ 和 $2x_0$ 下求平衡，则
+    \[
+        \Delta T_s=T_s(2x_0)-T_s(x_0).
+    \]
 \end{frame}
 
 \end{document}

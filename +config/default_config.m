@@ -21,14 +21,18 @@ function cft = default_config(planetName, override)
 %               每次启动统一重算并覆盖（g, Rs, Rv, epsilon, cv, kappa,
 %               Gamma_d, Te, Fabs）。注意：0 不是物理真值；下游应从 +constants
 %               返回的结构读取，而不要读本配置中的 0。
-%   未标定量 —— radiation.kappa / q_aborber 的 0 表示"尚未标定"，需人工标定后
-%               填写，与"可派生占位 0"语义不同。
+%   标定量   —— radiation.kappa / q_aborber 是简化灰体模型的标定参数；
+%               当前默认值经过数值标定，使地球给出 Ts≈288 K、OLR≈240 W/m^2。
+%               它们不是从光谱数据库导出的真实吸收系数。
+%   radiation.sw_fatm   大气吸收的短波比例；sw_profile 为空时按质量加权。
+%   numerics.block_days / maxBlocks / ode_reltol / ode_abstol
+%               控制 ode15s 时间块积分；dt0 等显式步进字段保留作备用。
 %
 % 其它说明
 %   1) 本函数为纯函数：不依赖全局变量，返回独立副本（结构体值语义）。
-%   2) 湿度闭合采用"微量可凝结组分 + 给定相对湿度"框架；行星的主温室气体
-%      （如火星/金星 CO2）由 radiation 光学体现，不进入湿度闭合。火星、金星
-%      在此框架下取痕量水为可凝结组分，以免饱和蒸气压超过总压。
+%   2) 默认标定采用“干对流 + 均匀混合背景吸收体”框架：RH=0 时水汽不参与
+%      光学厚度，温室效应由 q_aborber 表示。若把 RH 设为正值，可研究水汽
+%      反馈，但本简化模型没有对高层相对湿度做专门约束，需谨慎解释。
 %   3) 换行星只换输入块，换分辨率只改该块的 grid。
 % -------------------------------------------------------------------------
 
@@ -83,7 +87,7 @@ function blk = earth_block()
         'emis',        0.97,     ...   % -,      地表发射率
         'e0',          611.2,    ...   % Pa,     相平衡参考蒸气压(273.15 K)
         'T0',          273.15,   ...   % K,      相平衡参考温度
-        'RH',          0.75,     ...   % -,      相对湿度
+        'RH',          0.00,     ...   % -,      相对湿度（0=用背景吸收体标定）
         'CD',          1.3e-3,   ...   % -,      拖拽系数
         'V',           5));            % m/s,    近地面风速
 
@@ -96,30 +100,36 @@ function blk = earth_block()
     blk.radiation = struct( ...
         'nb',        2,          ...   % -,      辐射带数
         'fband',     [0.8 0.2],  ...   % -,      各带发射权重(sum=1)
-        'kappa',     0,          ...   % m^2/kg, 质量吸收系数(未标定)
-        'q_aborber', 0,          ...   % kg/kg,  吸收体混合比来源(未标定)
+        'kappa',     0.048,      ...   % m^2/kg, 质量吸收系数（灰体标定值）
+        'q_aborber', 0.002,      ...   % kg/kg,  背景吸收体混合比（灰体标定值）
+        'sw_fatm',   0.23,       ...   % -,      大气吸收的短波比例
+        'sw_profile', [],        ...   % -,      短波吸收权重（空=按质量）
         'pscale',    0.6,        ...   % -,      压力标度指数(暂未使用)
         'cloud',     []);              % -,      云参数(暂未使用)
 
     blk.convection = struct( ...
-        'moist',          true,  ...   % -,      湿对流开关
+        'moist',          false, ...   % -,      干对流（默认标定用干对流）
         'Gamma_c',        6.5e-3,...   % K/m,    临界直减率
         'critical_point', 1e-3,  ...   % K,      不稳定判据阈值
         'rmin',           3e-6,  ...   % kg/kg,  混合比下限
-        'maxIter',        5,     ...   % -,      干/湿交替迭代上限
+        'maxIter',        10,    ...   % -,      干/湿交替迭代上限
         'tol_E',          1e-3);       % W/m^2,  湿分支能量泛函容差
 
     blk.numerics = struct( ...
-        'dt0',       600,   ...        % s,      初始/重置时间步
-        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化
+        'dt0',       600,   ...        % s,      初始时间步（显式备用）
+        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化（显式备用）
         'beta',      1.66,  ...        % -,      双流扩散因子(twoStream)
-        'betaStep',  0.4,   ...        % -,      步长欠松弛指数(adaptStep)
-        'dtmin',     60,    ...        % s,      步长下限
-        'dtmax',     7200,  ...        % s,      步长上限
-        'dT_tol',    1e-3,  ...        % K,      内层收敛阈值
-        'F_tol',     1e-3,  ...        % W/m^2,  外层 TOA 闭合阈值
-        'Ts_tol',    1e-3,  ...        % K,      外层 Ts 变化阈值
-        'maxIter',   1e4,   ...        % -,      内层最大迭代
+        'betaStep',  0.4,   ...        % -,      步长欠松弛指数（显式备用）
+        'dtmin',     60,    ...        % s,      步长下限（显式备用）
+        'dtmax',     7200,  ...        % s,      步长上限（显式备用）
+        'block_days', 10,   ...        % day,    ode15s 每个时间块长度
+        'maxBlocks', 200,   ...        % -,      最大时间块数
+        'ode_reltol', 1e-4, ...        % -,      ode15s 相对容差
+        'ode_abstol', 1e-4, ...        % -,      ode15s 绝对容差
+        'dT_tol',    1e-3,  ...        % K,      每个时间块温度变化阈值
+        'F_tol',     1e-3,  ...        % W/m^2,  TOA 净通量阈值
+        'Ts_tol',    1e-3,  ...        % K,      Ts 变化阈值
+        'maxIter',   1e4,   ...        % -,      旧版显式迭代上限（备用）
         'p0',        1e5);             % Pa,     位温参考气压
 end
 
@@ -139,7 +149,7 @@ function blk = mars_block()
         'emis',        0.95,     ...   % -,      地表发射率
         'e0',          611.2,    ...   % Pa,     相平衡参考蒸气压
         'T0',          273.15,   ...   % K,      相平衡参考温度
-        'RH',          0.10,     ...   % -,      相对湿度
+        'RH',          0.00,     ...   % -,      相对湿度（0=用背景吸收体标定）
         'CD',          1.3e-3,   ...   % -,      拖拽系数
         'V',           5));            % m/s,    近地面风速
 
@@ -152,30 +162,36 @@ function blk = mars_block()
     blk.radiation = struct( ...
         'nb',        2,          ...   % -,      辐射带数
         'fband',     [0.8 0.2],  ...   % -,      各带发射权重(sum=1)
-        'kappa',     0,          ...   % m^2/kg, 质量吸收系数(未标定)
-        'q_aborber', 0,          ...   % kg/kg,  吸收体混合比来源(未标定)
+        'kappa',     0.20,       ...   % m^2/kg, 质量吸收系数（简化标定值）
+        'q_aborber', 0.02,       ...   % kg/kg,  背景吸收体混合比（简化标定值）
+        'sw_fatm',   0.15,       ...   % -,      大气吸收的短波比例
+        'sw_profile', [],        ...   % -,      短波吸收权重（空=按质量）
         'pscale',    0.6,        ...   % -,      压力标度指数(暂未使用)
         'cloud',     []);              % -,      云参数(暂未使用)
 
     blk.convection = struct( ...
-        'moist',          true,  ...   % -,      湿对流开关
+        'moist',          false, ...   % -,      干对流（火星水汽为痕量）
         'Gamma_c',        4.0e-3,...   % K/m,    临界直减率
         'critical_point', 1e-3,  ...   % K,      不稳定判据阈值
         'rmin',           3e-6,  ...   % kg/kg,  混合比下限
-        'maxIter',        5,     ...   % -,      干/湿交替迭代上限
+        'maxIter',        10,    ...   % -,      干/湿交替迭代上限
         'tol_E',          1e-3);       % W/m^2,  湿分支能量泛函容差
 
     blk.numerics = struct( ...
-        'dt0',       600,   ...        % s,      初始/重置时间步
-        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化
+        'dt0',       600,   ...        % s,      初始时间步（显式备用）
+        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化（显式备用）
         'beta',      1.66,  ...        % -,      双流扩散因子(twoStream)
-        'betaStep',  0.4,   ...        % -,      步长欠松弛指数(adaptStep)
-        'dtmin',     60,    ...        % s,      步长下限
-        'dtmax',     7200,  ...        % s,      步长上限
-        'dT_tol',    1e-3,  ...        % K,      内层收敛阈值
-        'F_tol',     1e-3,  ...        % W/m^2,  外层 TOA 闭合阈值
-        'Ts_tol',    1e-3,  ...        % K,      外层 Ts 变化阈值
-        'maxIter',   1e4,   ...        % -,      内层最大迭代
+        'betaStep',  0.4,   ...        % -,      步长欠松弛指数（显式备用）
+        'dtmin',     60,    ...        % s,      步长下限（显式备用）
+        'dtmax',     7200,  ...        % s,      步长上限（显式备用）
+        'block_days', 10,   ...        % day,    ode15s 每个时间块长度
+        'maxBlocks', 200,   ...        % -,      最大时间块数
+        'ode_reltol', 1e-4, ...        % -,      ode15s 相对容差
+        'ode_abstol', 1e-4, ...        % -,      ode15s 绝对容差
+        'dT_tol',    1e-3,  ...        % K,      每个时间块温度变化阈值
+        'F_tol',     1e-3,  ...        % W/m^2,  TOA 净通量阈值
+        'Ts_tol',    1e-3,  ...        % K,      Ts 变化阈值
+        'maxIter',   1e4,   ...        % -,      旧版显式迭代上限（备用）
         'p0',        610);             % Pa,     位温参考气压(取表面量级)
 end
 
@@ -208,8 +224,10 @@ function blk = venus_block()
     blk.radiation = struct( ...
         'nb',        2,          ...   % -,      辐射带数
         'fband',     [0.8 0.2],  ...   % -,      各带发射权重(sum=1)
-        'kappa',     0,          ...   % m^2/kg, 质量吸收系数(未标定,需极大)
-        'q_aborber', 0,          ...   % kg/kg,  吸收体混合比来源(未标定)
+        'kappa',     0.10,       ...   % m^2/kg, 质量吸收系数（简化标定值）
+        'q_aborber', 0.01,       ...   % kg/kg,  背景吸收体混合比（简化标定值）
+        'sw_fatm',   0.85,       ...   % -,      大气吸收的短波比例
+        'sw_profile', [],        ...   % -,      短波吸收权重（空=按质量）
         'pscale',    0.6,        ...   % -,      压力标度指数(暂未使用)
         'cloud',     []);              % -,      云参数(暂未使用)
 
@@ -218,20 +236,24 @@ function blk = venus_block()
         'Gamma_c',        9.5e-3,...   % K/m,    临界直减率
         'critical_point', 1e-3,  ...   % K,      不稳定判据阈值
         'rmin',           0,     ...   % kg/kg,  干对流不用
-        'maxIter',        5,     ...   % -,      干/湿交替迭代上限
+        'maxIter',        10,    ...   % -,      干/湿交替迭代上限
         'tol_E',          1e-3);       % W/m^2,  能量泛函容差
 
     blk.numerics = struct( ...
-        'dt0',       600,   ...        % s,      初始/重置时间步
-        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化
+        'dt0',       600,   ...        % s,      初始时间步（显式备用）
+        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化（显式备用）
         'beta',      1.66,  ...        % -,      双流扩散因子(twoStream)
-        'betaStep',  0.4,   ...        % -,      步长欠松弛指数(adaptStep)
-        'dtmin',     60,    ...        % s,      步长下限
-        'dtmax',     7200,  ...        % s,      步长上限
-        'dT_tol',    1e-3,  ...        % K,      内层收敛阈值
-        'F_tol',     1e-3,  ...        % W/m^2,  外层 TOA 闭合阈值
-        'Ts_tol',    1e-3,  ...        % K,      外层 Ts 变化阈值
-        'maxIter',   1e4,   ...        % -,      内层最大迭代
+        'betaStep',  0.4,   ...        % -,      步长欠松弛指数（显式备用）
+        'dtmin',     60,    ...        % s,      步长下限（显式备用）
+        'dtmax',     7200,  ...        % s,      步长上限（显式备用）
+        'block_days', 365,  ...        % day,    ode15s 每个时间块长度
+        'maxBlocks', 250,   ...        % -,      最大时间块数
+        'ode_reltol', 1e-4, ...        % -,      ode15s 相对容差
+        'ode_abstol', 1e-4, ...        % -,      ode15s 绝对容差
+        'dT_tol',    1e-3,  ...        % K,      每个时间块温度变化阈值
+        'F_tol',     2e-2,  ...        % W/m^2,  TOA 净通量阈值（慢收敛行星放宽）
+        'Ts_tol',    1e-3,  ...        % K,      Ts 变化阈值
+        'maxIter',   1e4,   ...        % -,      旧版显式迭代上限（备用）
         'p0',        1e5);             % Pa,     位温参考气压
 end
 
@@ -251,7 +273,7 @@ function blk = titan_block()
         'emis',        0.90,     ...   % -,      地表发射率
         'e0',          1.169e4,  ...   % Pa,     CH4 三相点参考蒸气压(90.69 K)
         'T0',          90.69,    ...   % K,      CH4 三相点参考温度
-        'RH',          0.50,     ...   % -,      相对湿度
+        'RH',          0.00,     ...   % -,      有效相对湿度（简化标定值）
         'CD',          1.3e-3,   ...   % -,      拖拽系数
         'V',           1));            % m/s,    近地面风速
 
@@ -264,30 +286,36 @@ function blk = titan_block()
     blk.radiation = struct( ...
         'nb',        2,          ...   % -,      辐射带数
         'fband',     [0.8 0.2],  ...   % -,      各带发射权重(sum=1)
-        'kappa',     0,          ...   % m^2/kg, 质量吸收系数(未标定)
-        'q_aborber', 0,          ...   % kg/kg,  吸收体混合比来源(未标定)
+        'kappa',     0.002,      ...   % m^2/kg, 质量吸收系数（简化标定值）
+        'q_aborber', 0.002,      ...   % kg/kg,  背景吸收体混合比（简化标定值）
+        'sw_fatm',   0.10,       ...   % -,      大气吸收的短波比例
+        'sw_profile', [],        ...   % -,      短波吸收权重（空=按质量）
         'pscale',    0.6,        ...   % -,      压力标度指数(暂未使用)
         'cloud',     []);              % -,      云参数(暂未使用)
 
     blk.convection = struct( ...
-        'moist',          true,  ...   % -,      湿对流开关
+        'moist',          false, ...   % -,      干对流（简化标定）
         'Gamma_c',        0.9e-3,...   % K/m,    临界直减率
         'critical_point', 1e-3,  ...   % K,      不稳定判据阈值
         'rmin',           3e-6,  ...   % kg/kg,  混合比下限
-        'maxIter',        5,     ...   % -,      干/湿交替迭代上限
+        'maxIter',        10,    ...   % -,      干/湿交替迭代上限
         'tol_E',          1e-3);       % W/m^2,  湿分支能量泛函容差
 
     blk.numerics = struct( ...
-        'dt0',       600,   ...        % s,      初始/重置时间步
-        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化
+        'dt0',       600,   ...        % s,      初始时间步（显式备用）
+        'dt_target', 0.3,   ...        % K,      单步目标最大温度变化（显式备用）
         'beta',      1.66,  ...        % -,      双流扩散因子(twoStream)
-        'betaStep',  0.4,   ...        % -,      步长欠松弛指数(adaptStep)
-        'dtmin',     60,    ...        % s,      步长下限
-        'dtmax',     7200,  ...        % s,      步长上限
-        'dT_tol',    1e-3,  ...        % K,      内层收敛阈值
-        'F_tol',     1e-3,  ...        % W/m^2,  外层 TOA 闭合阈值
-        'Ts_tol',    1e-3,  ...        % K,      外层 Ts 变化阈值
-        'maxIter',   1e4,   ...        % -,      内层最大迭代
+        'betaStep',  0.4,   ...        % -,      步长欠松弛指数（显式备用）
+        'dtmin',     60,    ...        % s,      步长下限（显式备用）
+        'dtmax',     7200,  ...        % s,      步长上限（显式备用）
+        'block_days', 365,  ...        % day,    ode15s 每个时间块长度
+        'maxBlocks', 300,   ...        % -,      最大时间块数
+        'ode_reltol', 1e-4, ...        % -,      ode15s 相对容差
+        'ode_abstol', 1e-4, ...        % -,      ode15s 绝对容差
+        'dT_tol',    1e-3,  ...        % K,      每个时间块温度变化阈值
+        'F_tol',     1e-2,  ...        % W/m^2,  TOA 净通量阈值（慢收敛行星放宽）
+        'Ts_tol',    1e-3,  ...        % K,      Ts 变化阈值
+        'maxIter',   1e4,   ...        % -,      旧版显式迭代上限（备用）
         'p0',        1e5);             % Pa,     位温参考气压
 end
 
@@ -349,8 +377,18 @@ function blk = validate_block(blk)
         'default_config: 相对湿度 RH 应在 [0,1]');
     assert(blk.radiation.nb >= 1 && numel(blk.radiation.fband) == blk.radiation.nb, ...
         'default_config: fband 长度须等于 nb');
-    assert(abs(sum(blk.radiation.fband) - 1) < 1e-9, ...
-        'default_config: fband 之和须为 1');
+    assert(all(blk.radiation.fband >= 0) && abs(sum(blk.radiation.fband) - 1) < 1e-9, ...
+        'default_config: fband 须非负且和为 1');
+    assert(all(blk.radiation.kappa(:) >= 0), ...
+        'default_config: kappa 不能为负');
+    assert(all(blk.radiation.q_aborber(:) >= 0), ...
+        'default_config: q_aborber 不能为负');
+    assert(blk.radiation.sw_fatm >= 0 && blk.radiation.sw_fatm <= 1, ...
+        'default_config: sw_fatm 应在 [0,1]');
     assert(blk.convection.Gamma_c >= 0, ...
         'default_config: 临界直减率 Gamma_c 不能为负');
+    assert(blk.numerics.block_days > 0 && blk.numerics.maxBlocks >= 1, ...
+        'default_config: block_days/maxBlocks 不合法');
+    assert(blk.numerics.ode_reltol > 0 && blk.numerics.ode_abstol > 0, ...
+        'default_config: ODE 容差必须为正');
 end

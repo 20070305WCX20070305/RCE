@@ -1,55 +1,60 @@
 function con = constant_cauculation(cft, name)
+%CONSTANT_CAUCULATION 计算物理常数与行星派生量
+% -------------------------------------------------------------------------
+% 用法：
+%   cft = config.default_config();          % 整张行星注册表
+%   con = constants.constant_cauculation(cft, 'earth');
+%
+%   blk = config.default_config('earth');    % 单颗行星配置块
+%   con = constants.constant_cauculation(blk, 'earth');   % 也支持
+%
+% 输出 con：
+%   con.state     0 正常
+%   con.phys      普适常数 c/h/kB/NA/R/sigma/G/pi
+%   con.planet    行星独立量 + 派生量 g/Rs/Rv/epsilon/cv/kappa/Gamma_d
+%   con.derived   Te/Fabs/p0/beta
+% -------------------------------------------------------------------------
 
-%{
-C
-|—— state            % 状态码，0表示正常，1表示异常，读取为 1 时主程序应当立刻停止。
-├── phys      
-│   ├── c            % 真空光速
-│   ├── h            % 普朗克常数
-│   ├── kB           % 玻尔兹曼常数
-│   ├── NA           % 阿伏伽德罗常数
-│   ├── R            % 普适气体常数 = kB*NA
-│   ├── sigma        % Stefan–Boltzmann 常数
-│   ├── G            % 引力常数
-│   └── pi           % 圆周率（可选，供绘图/几何公式）
-├── planet   
-│   ├── name, Mp, Rp, g, M, Mv, condensable, cp, L, S0, alpha, emis, e0, T0, RH, CD, V
-│   ├── Rs           % = R/M
-│   ├── Rv           % = R/Mv
-│   ├── epsilon      % = Mv/M = Rs/Rv
-│   ├── cv           % = cp - Rs
-│   ├── kappa        % = Rs/cp
-│   └── Gamma_d      % = g/cp
-└── derived   
-    ├── Te           % 有效温度
-    ├── Fabs         % TOA 吸收恒星辐射 = (1-alpha)*S0/4
-    ├── p0           % 位温参考气压（数值约定）
-    ├── beta         % 扩散因子（数值约定） 
-%}
+    if nargin < 2 || isempty(name)
+        error('constant_cauculation:badName', '需要指定行星名称。');
+    end
+    name = lower(name);
+    validNames = {'earth', 'mars', 'venus', 'titan'};
+    if ~ismember(name, validNames)
+        error('constant_cauculation:unknownPlanet', ...
+            '无效的行星名称：%s', name);
+    end
+
+    % 兼容两种输入：整张注册表，或单颗行星配置块
+    if isfield(cft, 'physical') && isfield(cft, 'grid')
+        blk = cft;
+    elseif isfield(cft, name)
+        blk = cft.(name);
+    else
+        error('constant_cauculation:badConfig', ...
+            '输入既不是单颗行星配置块，也不包含字段 %s。', name);
+    end
+    if ~isfield(blk, 'physical') || ~isfield(blk, 'numerics')
+        error('constant_cauculation:badConfig', ...
+            '配置块缺少 physical 或 numerics 字段。');
+    end
 
     con = struct('state', 0);
 
-    name = lower(name);
-    if ~ismember(name, {'earth', 'mars', 'venus', 'titan'})
-        fprintf('name error: invalid planet name: %s\n', name);
-        con.state = 1;
-        return
-    end
-
-% 物理学常数部分
-    con.phys = struct(...
-        'c',        299792458,...
-        'h',        6.62607015e-34,...
-        'kB',       1.380649e-23,...
-        'NA',       6.02214076e23,...
-        'G',        6.67430e-11,...
-        'pi',       pi);
+    % 物理学常数部分
+    con.phys = struct( ...
+        'c',     299792458, ...
+        'h',     6.62607015e-34, ...
+        'kB',    1.380649e-23, ...
+        'NA',    6.02214076e23, ...
+        'G',     6.67430e-11, ...
+        'pi',    pi);
     con.phys.R = con.phys.kB * con.phys.NA;
-    con.phys.sigma = 2 * pi ^5*con.phys.kB^4 / (15 * con.phys.h^3*con.phys.c^2);
+    con.phys.sigma = 2 * pi^5 * con.phys.kB^4 / ...
+        (15 * con.phys.h^3 * con.phys.c^2);
 
-    % 导出量部分 con.planet
-
-    con.planet = cft.(name).physical;
+    % 行星独立量与派生量
+    con.planet = blk.physical;
     con.planet.g = con.phys.G * con.planet.Mp / con.planet.Rp^2;
     con.planet.Rv = con.phys.R / con.planet.Mv;
     con.planet.Rs = con.phys.R / con.planet.M;
@@ -58,12 +63,10 @@ C
     con.planet.kappa = con.planet.Rs / con.planet.cp;
     con.planet.Gamma_d = con.planet.g / con.planet.cp;
 
-
-    % con.derived 字段
-    con.derived.Te = ((1 - con.planet.alpha) * con.planet.S0 / (4 * con.phys.sigma))^(1/4);
-    con.derived.Fabs = (1 - con.planet.alpha)* con.planet.S0 / 4;
-    con.derived.p0 = cft.(name).numerics.p0;
-    con.derived.beta = cft.(name).numerics.beta;
+    % 派生量
+    con.derived.Te = ((1 - con.planet.alpha) * con.planet.S0 / ...
+        (4 * con.phys.sigma))^(1/4);
+    con.derived.Fabs = (1 - con.planet.alpha) * con.planet.S0 / 4;
+    con.derived.p0 = blk.numerics.p0;
+    con.derived.beta = blk.numerics.beta;
 end
-
-
